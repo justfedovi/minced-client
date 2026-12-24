@@ -19,6 +19,7 @@ public final class Sky {
 			{0x2450B0, 0x041060, 0x5AB4FF}, // синяя туманность
 			{0x55208C, 0x22063C, 0xD070FF}, // фиолетовая плазма
 			{0x087868, 0x00B8B0, 0xC0FFF4}, // бирюзовая вода
+			{0x5A5A64, 0x101018, 0x9098A8}, // ночь CatLean
 	};
 	/** 0..2 — темы, 3 — обычное небо. */
 	private static int theme = 0;
@@ -39,12 +40,12 @@ public final class Sky {
 	}
 
 	public static int accent() {
-		return 0xFF000000 | THEMES[theme % 3][2];
+		return 0xFF000000 | (CatLean.on ? CatLean.COLOR : THEMES[theme % 3][2]);
 	}
 
 	public static void render(WorldRenderContext context) {
 		Minecraft mc = Minecraft.getInstance();
-		if (theme == 3 || mc.level == null || mc.level.dimension() != Level.OVERWORLD) return;
+		if ((theme == 3 && !CatLean.on) || mc.level == null || mc.level.dimension() != Level.OVERWORLD) return;
 
 		float radius = mc.options.getEffectiveRenderDistance() * 16 * 1.6f + 32;
 		float time = (System.currentTimeMillis() % 3_600_000L) / 1000f;
@@ -71,7 +72,7 @@ public final class Sky {
 			}
 		}
 
-		if (theme == 0) {
+		if (theme == 0 || CatLean.on) {
 			for (float[] s : STARS) {
 				float r = radius * 0.98f;
 				float d = s[2];
@@ -109,10 +110,11 @@ public final class Sky {
 		float wz = z * 3 + noise(x * 2 + 5, y * 2, z * 2 - t * 0.05f) * 2;
 		float n = noise(wx, wy, wz) * 0.7f + noise(wx * 2.3f, wy * 2.3f, wz * 2.3f) * 0.3f;
 
-		float glow = theme == 0
+		int current = CatLean.on ? 3 : theme;
+		float glow = current == 0 || current == 3
 				? smooth(clamp((n - 0.45f) * 3f))                         // облака
 				: (float) Math.pow(1 - Math.min(1, Math.abs(n - 0.5f) * 5), 2); // прожилки
-		int[] c = THEMES[theme];
+		int[] c = THEMES[current];
 		float height = clamp(y * 2.5f);
 		int base = mix(c[0], c[1], height);
 		return 0xFF000000 | mix(base, c[2], glow * clamp(y * 4));

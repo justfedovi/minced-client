@@ -38,6 +38,7 @@ public final class Effects {
 					target = living;
 					targetSince = System.currentTimeMillis();
 				}
+				CatLean.hit(entity);
 				for (int i = 0; i < 16; i++) {
 					level.addParticle(ParticleTypes.END_ROD,
 							entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(),
@@ -46,6 +47,10 @@ public final class Effects {
 			}
 			return InteractionResult.PASS;
 		});
+	}
+
+	public static LivingEntity target() {
+		return target;
 	}
 
 	public static void tick(Minecraft mc) {

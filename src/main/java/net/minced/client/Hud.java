@@ -28,6 +28,7 @@ public final class Hud {
 		g.fill(28, 6, 28 + width, 24, 0x80101020);
 		g.fill(28, 23, 28 + width, 24, Sky.accent());
 		g.drawString(mc.font, text, 35, 11, -1, true);
+		CatLean.render(g);
 		Island.render(g);
 		HandFire.render(g);
 	}
