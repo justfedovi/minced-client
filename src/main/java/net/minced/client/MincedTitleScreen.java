@@ -18,7 +18,7 @@ public class MincedTitleScreen extends Screen {
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ru"));
 	private static final String[] ICONS = {"▶", "☰", "★", "⚙", "✖"};
-	private static final String[] LABELS = {"Одиночная игра", "Сетевая игра", "Сменить небо", "Настройки", "Выйти"};
+	private static final String[] LABELS = {"Одиночная игра", "Сетевая игра", "Visuals", "Настройки", "Выйти"};
 	private static final int SIZE = 30;
 	private static final int GAP = 10;
 
@@ -117,7 +117,7 @@ public class MincedTitleScreen extends Screen {
 			switch (button(event.x(), event.y())) {
 				case 0 -> minecraft.setScreen(new WorldsScreen(this));
 				case 1 -> minecraft.setScreen(new JoinMultiplayerScreen(this));
-				case 2 -> Sky.next();
+				case 2 -> minecraft.setScreen(new ClickGui(this));
 				case 3 -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));
 				case 4 -> minecraft.stop();
 				default -> {

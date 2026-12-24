@@ -27,6 +27,8 @@ public class MincedClient implements ClientModInitializer {
 
 		KeyMapping catlean = key("key.minced.catlean", GLFW.GLFW_KEY_H);
 
+		KeyMapping gui = key("key.minced.gui", GLFW.GLFW_KEY_RIGHT_SHIFT);
+
 		HudElementRegistry.addLast(id("hud"), Hud::render);
 		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Sky::render);
 		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Effects::render);
@@ -35,6 +37,7 @@ public class MincedClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			// Заменяем стандартное главное меню на своё
 			if (client.screen instanceof TitleScreen) client.setScreen(new MincedTitleScreen());
+			while (gui.consumeClick()) client.setScreen(new ClickGui(client.screen));
 			while (sky.consumeClick()) Sky.next();
 			while (comet.consumeClick()) {
 				effects = !effects;

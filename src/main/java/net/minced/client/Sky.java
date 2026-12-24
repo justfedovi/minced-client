@@ -34,6 +34,14 @@ public final class Sky {
 		}
 	}
 
+	public static String themeName() {
+		return new String[]{"туманность", "плазма", "вода", "обычное"}[theme];
+	}
+
+	public static boolean custom() {
+		return theme != 3;
+	}
+
 	public static void next() {
 		theme = (theme + 1) % 4;
 		Island.show("Небо: " + new String[]{"туманность", "плазма", "вода", "обычное"}[theme]);
