@@ -35,6 +35,7 @@ public final class Sky {
 
 	public static void next() {
 		theme = (theme + 1) % 4;
+		Island.show("Небо: " + new String[]{"туманность", "плазма", "вода", "обычное"}[theme]);
 	}
 
 	public static int accent() {

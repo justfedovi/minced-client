@@ -1,22 +1,31 @@
 package net.minced.client;
 
-import com.mojang.realmsclient.RealmsMainScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerSkinWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
+/** Главное меню: приветствие, экран блокировки с часами, затем круглые кнопки. */
 public class MincedTitleScreen extends Screen {
-	private record Item(String label, int x, int y, Runnable action) {}
+	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ru"));
+	private static final String[] ICONS = {"▶", "☰", "★", "⚙", "✖"};
+	private static final String[] LABELS = {"Одиночная игра", "Сетевая игра", "Сменить небо", "Настройки", "Выйти"};
+	private static final int SIZE = 30;
+	private static final int GAP = 10;
 
-	private final List<Item> items = new ArrayList<>();
+	private static long greetingStart;
+	private static boolean unlocked;
+	private static long unlockedAt;
+	private PlayerSkinWidget model;
 
 	public MincedTitleScreen() {
 		super(Component.literal(MincedClient.NAME));
@@ -24,68 +33,109 @@ public class MincedTitleScreen extends Screen {
 
 	@Override
 	protected void init() {
-		items.clear();
-		int cx = width / 2;
-		int y = height / 2 - 20;
-		item("Singleplayer", cx, y, () -> minecraft.setScreen(new SelectWorldScreen(this)));
-		item("Multiplayer", cx, y + 20, () -> minecraft.setScreen(new JoinMultiplayerScreen(this)));
-		item("Minecraft Realms", cx, y + 40, () -> minecraft.setScreen(new RealmsMainScreen(this)));
-		item("Settings", cx - 50, y + 68, () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options)));
-		item("Client", cx, y + 68, Sky::next);
-		item("Quit", cx + 45, y + 68, minecraft::stop);
-
-		// Крутящаяся модель вашего скина справа (можно вращать мышью)
-		int modelHeight = Math.min(150, height - 40);
-		PlayerSkinWidget model = new PlayerSkinWidget(80, modelHeight, minecraft.getEntityModels(),
+		int modelHeight = Math.min(110, height / 2);
+		model = new PlayerSkinWidget(60, modelHeight, minecraft.getEntityModels(),
 				minecraft.getSkinManager().createLookup(minecraft.getGameProfile(), false));
-		model.setPosition(Math.min(width - 90, cx + 110), (height - modelHeight) / 2);
+		model.setPosition(width - 70, height - modelHeight - 10);
+		model.visible = unlocked;
 		addRenderableWidget(model);
 	}
 
-	private void item(String label, int centerX, int y, Runnable action) {
-		items.add(new Item(label, centerX - font.width(label) / 2, y, action));
-	}
-
-	private boolean hovered(Item i, double mx, double my) {
-		return mx >= i.x - 3 && mx <= i.x + font.width(i.label) + 3 && my >= i.y - 4 && my <= i.y + 12;
+	private long greetingAge() {
+		// отсчёт начинается, когда пропал красный экран загрузки
+		if (greetingStart == 0 && minecraft.getOverlay() == null) greetingStart = System.currentTimeMillis();
+		return greetingStart == 0 ? 0 : System.currentTimeMillis() - greetingStart;
 	}
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-		g.fillGradient(0, 0, width, height, 0xFF14141C, 0xFF262A30);
-		// падающие звёздочки
-		long t = System.currentTimeMillis() / 40;
-		for (int n = 0; n < 24; n++) {
-			int x = (n * 97 + 31) % Math.max(1, width);
-			int y = (int) ((t * (1 + n % 3) / 2 + n * 53) % (height + 20)) - 10;
-			Hud.star(g, x, y, 4 + n % 5, 0x50FFFFFF);
-		}
+		Ui.background(g, width, height, unlocked ? 60 : 0);
 	}
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		super.render(g, mouseX, mouseY, delta);
-		int total = 28 + font.width(MincedClient.NAME);
-		int x = width / 2 - total / 2;
-		int y = height / 2 - 52;
-		Hud.star(g, x, y - 6, 22, -1);
-		g.drawString(font, MincedClient.NAME, x + 28, y + 1, -1, true);
-		for (Item i : items) {
-			g.drawString(font, i.label, i.x, i.y, hovered(i, mouseX, mouseY) ? Sky.accent() : 0xFFD0D0D8, true);
+		long age = greetingAge();
+		int cx = width / 2;
+		if (age < 2200) {
+			int alpha = (int) (255 * Math.max(0.02f, Math.min(1, Math.min(age, 2200 - age) / 600f)));
+			Ui.bigText(g, font, "Здравствуйте, " + minecraft.getUser().getName(), cx, height / 2 - 10, 2,
+					alpha << 24 | 0xFFFFFF);
+			return;
 		}
+		LocalDateTime now = LocalDateTime.now();
+		if (!unlocked) {
+			g.drawCenteredString(font, DATE.format(now), cx, height / 4 - 4, 0xFFFFFFFF);
+			Ui.bigText(g, font, TIME.format(now), cx, height / 4 + 10, 4, 0xFFFFFFFF);
+			int pulse = 120 + (int) (100 * Math.abs(Math.sin(System.currentTimeMillis() / 600.0)));
+			g.drawCenteredString(font, "Нажмите, чтобы разблокировать", cx, height - 30, pulse << 24 | 0xFFFFFF);
+		} else {
+			float open = Math.min(1, (System.currentTimeMillis() - unlockedAt) / 300f);
+			int slide = (int) ((1 - open) * (1 - open) * 30);
+			g.drawCenteredString(font, DATE.format(now), cx, 14, 0xFFFFFFFF);
+			Ui.bigText(g, font, TIME.format(now), cx, 26, 2.5f, 0xFFFFFFFF);
+			for (int i = 0; i < ICONS.length; i++) {
+				boolean over = button(mouseX, mouseY) == i;
+				int x = buttonX(i);
+				int y = height / 2 - SIZE / 2 + slide - (over ? 3 : 0);
+				Ui.rounded(g, x, y, SIZE, SIZE, SIZE / 2, over ? 0xF0FFFFFF : 0x70FFFFFF);
+				Ui.bigText(g, font, ICONS[i], x + SIZE / 2, y + 9, 1.5f, over ? 0xFF4A2860 : 0xFFFFFFFF);
+				if (over) g.drawCenteredString(font, LABELS[i], cx, height / 2 + SIZE, 0xFFFFFFFF);
+			}
+		}
+		Island.render(g);
+	}
+
+	private int buttonX(int i) {
+		int total = ICONS.length * SIZE + (ICONS.length - 1) * GAP;
+		return (width - total) / 2 + i * (SIZE + GAP);
+	}
+
+	private int button(double mx, double my) {
+		for (int i = 0; i < ICONS.length; i++) {
+			if (mx >= buttonX(i) && mx < buttonX(i) + SIZE && my >= height / 2 - SIZE / 2 - 3 && my < height / 2 + SIZE / 2) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private void unlock() {
+		unlocked = true;
+		unlockedAt = System.currentTimeMillis();
+		model.visible = true;
+		Island.show("Добро пожаловать в " + MincedClient.NAME);
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
-			for (Item i : items) {
-				if (hovered(i, event.x(), event.y())) {
-					i.action.run();
-					return true;
+		if (event.button() == 0 && greetingAge() >= 2200) {
+			if (!unlocked) {
+				unlock();
+				return true;
+			}
+			switch (button(event.x(), event.y())) {
+				case 0 -> minecraft.setScreen(new WorldsScreen(this));
+				case 1 -> minecraft.setScreen(new JoinMultiplayerScreen(this));
+				case 2 -> Sky.next();
+				case 3 -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));
+				case 4 -> minecraft.stop();
+				default -> {
+					return super.mouseClicked(event, doubleClick);
 				}
 			}
+			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (!unlocked && greetingAge() >= 2200) {
+			unlock();
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override

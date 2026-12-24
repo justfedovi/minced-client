@@ -34,7 +34,10 @@ public class MincedClient implements ClientModInitializer {
 			// Заменяем стандартное главное меню на своё
 			if (client.screen instanceof TitleScreen) client.setScreen(new MincedTitleScreen());
 			while (sky.consumeClick()) Sky.next();
-			while (comet.consumeClick()) effects = !effects;
+			while (comet.consumeClick()) {
+				effects = !effects;
+				Island.show(effects ? "Эффекты включены" : "Эффекты выключены");
+			}
 			Effects.tick(client);
 			if (effects) Comet.tick(client);
 		});

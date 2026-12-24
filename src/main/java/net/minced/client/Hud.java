@@ -28,6 +28,7 @@ public final class Hud {
 		g.fill(28, 6, 28 + width, 24, 0x80101020);
 		g.fill(28, 23, 28 + width, 24, Sky.accent());
 		g.drawString(mc.font, text, 35, 11, -1, true);
+		Island.render(g);
 	}
 
 	public static void star(GuiGraphics g, int x, int y, int size, int color) {
