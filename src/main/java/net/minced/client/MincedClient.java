@@ -4,9 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.KeyMapping catlean = key("key.minced.catlean", GLFW.GLFW_KEY_H);
-
-		HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -26,6 +24,8 @@ public class MincedClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		KeyMapping sky = key("key.minced.sky", GLFW.GLFW_KEY_K);
 		KeyMapping comet = key("key.minced.effects", GLFW.GLFW_KEY_J);
+
+		KeyMapping catlean = key("key.minced.catlean", GLFW.GLFW_KEY_H);
 
 		HudElementRegistry.addLast(id("hud"), Hud::render);
 		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Sky::render);
