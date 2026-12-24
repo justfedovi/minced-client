@@ -27,12 +27,15 @@ public class MincedClient implements ClientModInitializer {
 
 		HudElementRegistry.addLast(id("hud"), Hud::render);
 		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Sky::render);
+		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Effects::render);
+		Effects.init();
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			// Заменяем стандартное главное меню на своё
 			if (client.screen instanceof TitleScreen) client.setScreen(new MincedTitleScreen());
 			while (sky.consumeClick()) Sky.next();
 			while (comet.consumeClick()) effects = !effects;
+			Effects.tick(client);
 			if (effects) Comet.tick(client);
 		});
 	}
