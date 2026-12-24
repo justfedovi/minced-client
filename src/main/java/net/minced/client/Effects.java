@@ -9,6 +9,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -26,10 +27,17 @@ public final class Effects {
 	private static final int SIDES = 48;
 	private static boolean wasOnGround = true;
 	private static Object lastLevel;
+	private static final long TARGET_MS = 4000;
+	private static LivingEntity target;
+	private static long targetSince;
 
 	public static void init() {
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide() && MincedClient.effects) {
+				if (entity instanceof LivingEntity living) {
+					target = living;
+					targetSince = System.currentTimeMillis();
+				}
 				for (int i = 0; i < 16; i++) {
 					level.addParticle(ParticleTypes.END_ROD,
 							entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(),
@@ -46,6 +54,7 @@ public final class Effects {
 			lastLevel = mc.level;
 			CIRCLES.clear();
 			TRAIL.clear();
+			target = null;
 		}
 		if (player == null || mc.isPaused()) return;
 
@@ -113,7 +122,43 @@ public final class Effects {
 						b.add(0, 0.9, 0), cb, a.add(0, 0.9, 0), ca);
 			}
 		}
+		// кристаллы вокруг того, кого вы ударили (сквозь стены не видны)
+		if (target != null && (now - targetSince > TARGET_MS || !target.isAlive() || target.isInvisible())) {
+			target = null;
+		}
+		if (target != null) {
+			crystals(out, m, target.getPosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)), now, rgb);
+		}
 		matrices.popPose();
+	}
+
+	private static void crystals(VertexConsumer out, Matrix4f m, Vec3 base, long now, int rgb) {
+		double time = (now % 1_000_000L) / 1000.0;
+		float height = target.getBbHeight();
+		double orbit = target.getBbWidth() * 0.6 + 0.45;
+		float fade = Math.min(1, (TARGET_MS - (now - targetSince)) / 500f);
+		for (int i = 0; i < 10; i++) {
+			double angle = time * 1.6 + i * Math.PI * 2 / 10;
+			double y = height * (0.15 + 0.8 * ((i * 3) % 10) / 9.0) + Math.sin(time * 3 + i) * 0.08;
+			Vec3 c = base.add(Math.cos(angle) * orbit, y, Math.sin(angle) * orbit);
+			crystal(out, m, c, 0.07, 0.19, time * 2 + i, fade, rgb);
+		}
+	}
+
+	/** Восьмигранник: две пирамиды, грани разной яркости. */
+	private static void crystal(VertexConsumer out, Matrix4f m, Vec3 c, double r, double h,
+								double spin, float fade, int rgb) {
+		Vec3 top = c.add(0, h, 0), bottom = c.add(0, -h, 0);
+		for (int k = 0; k < 4; k++) {
+			double a = spin + k * Math.PI / 2, b = a + Math.PI / 2;
+			Vec3 p = c.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+			Vec3 q = c.add(Math.cos(b) * r, 0, Math.sin(b) * r);
+			int light = argb((int) ((110 + k * 30) * fade), rgb);
+			int tip = argb((int) (220 * fade), 0xFFFFFF);
+			int dark = argb((int) ((70 + k * 20) * fade), rgb);
+			quad(out, m, p, light, q, light, top, tip, top, tip);
+			quad(out, m, q, dark, p, dark, bottom, light, bottom, light);
+		}
 	}
 
 	private static Vec3 ring(Vec3 center, double radius, int i) {

@@ -39,6 +39,7 @@ public class MincedClient implements ClientModInitializer {
 				Island.show(effects ? "Эффекты включены" : "Эффекты выключены");
 			}
 			Effects.tick(client);
+			HandFire.tick(client);
 			if (effects) Comet.tick(client);
 		});
 	}
