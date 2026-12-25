@@ -146,9 +146,7 @@ public final class Hud {
 		int height = headerH + 4 + entries.size() * 12;
 
 		Ui.card(g, 6, y, width + 12, height, 7, 0xE2100E17, 0xB02A2738);
-		// Подложка шапки
 		Ui.rounded(g, 8, y + 2, width + 8, headerH - 2, 5, 0xF0171422);
-		// Акцентный индикатор слева от заголовка
 		Ui.rounded(g, 11, y + 5, 2, 9, 1, accentBright);
 		g.drawString(mc.font, title, 16, y + 5, 0xFFFFFFFF, false);
 
@@ -192,7 +190,6 @@ public final class Hud {
 
 		float rawHp = Mth.clamp(target.getHealth() / Math.max(1f, target.getMaxHealth()), 0f, 1f);
 		smoothHealth = lerp(smoothHealth, rawHp, dt * 14f);
-		// След урона плавно догоняет текущее здоровье (фирменный эффект Expensive)
 		if (damageTrail < smoothHealth) {
 			damageTrail = smoothHealth;
 		} else {
@@ -266,3 +263,6 @@ public final class Hud {
 	}
 
 	private static int withAlpha(int rgb, int alpha) {
+		return (Mth.clamp(alpha, 0, 255) << 24) | (rgb & 0x00FFFFFF);
+	}
+}
