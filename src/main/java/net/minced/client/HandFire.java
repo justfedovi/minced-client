@@ -25,13 +25,11 @@ public final class HandFire {
 		boolean rightMain = player.getMainArm() == HumanoidArm.RIGHT;
 		float swing = (float) Math.sin(player.getAttackAnim(partial) * Math.PI);
 
-		// Лёгкое смещение пламени при ходьбе для живости
 		float walkSway = (float) Math.sin(player.walkAnimation.position(partial) * 0.7f)
 				* player.walkAnimation.speed(partial) * 8f;
 
 		flame(g, rightMain, swing, walkSway);
 
-		// Вторая рука подсвечивается, если в ней есть предмет
 		if (!player.getOffhandItem().isEmpty()) {
 			flame(g, !rightMain, 0f, -walkSway * 0.6f);
 		}
@@ -49,22 +47,19 @@ public final class HandFire {
 		int accent = Sky.accent() & 0xFFFFFF;
 		int brightAccent = Draw.brighten(0xFF000000 | accent, 0.5f) & 0xFFFFFF;
 
-		// 1. Мягкое базовое неоновое свечение у основания руки
 		int glowRadius = (int) (h * (0.045f + swing * 0.015f));
 		int glowAlpha = (int) (55 + swing * 45 + Math.sin(time * 5f) * 10);
 		Ui.glow(g, (int) baseX - glowRadius / 2, (int) baseY - glowRadius / 2,
 				glowRadius, glowRadius, glowRadius / 2, 10,
 				(Mth.clamp(glowAlpha, 0, 255) << 24) | accent);
 
-		// 2. Поток восходящих языков пламени и искр
 		int count = 56;
 		for (int i = 0; i < count; i++) {
-			float seed = (i * 0.6180339f) % 1f; // Золотое сечение для равномерного распределения
+			float seed = (i * 0.6180339f) % 1f;
 			float speed = 0.85f + (i % 6) * 0.11f;
 			float life = (time * speed + seed) % 1f;
 			float invLife = 1f - life;
 
-			// Сужение факела кверху + волнообразное колебание
 			float spread = ((i % 19) / 18f - 0.5f) * h * 0.17f * (1f - life * 0.72f);
 			float wave = (float) Math.sin(time * 5.5f + i * 0.9f) * (3.5f + life * 5f);
 			float pullCenter = -side * life * h * 0.045f;
@@ -72,12 +67,10 @@ public final class HandFire {
 			float x = baseX + spread + wave + pullCenter;
 			float y = baseY + ((i % 7) - 3) * 2.5f - life * h * (0.23f + swing * 0.05f);
 
-			// Плавный размер и затухание альфы
 			int size = Math.max(1, (int) ((h / 52f) * Math.pow(invLife, 0.75)));
 			int alpha = (int) (185 * (invLife * invLife));
 			if (alpha <= 3) continue;
 
-			// Градиент цвета по времени жизни частицы
 			int color;
 			if (life < 0.22f) {
 				color = Draw.lerpColor(0xFFFFFFFF, 0xFF000000 | brightAccent, life / 0.22f) & 0xFFFFFF;
