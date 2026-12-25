@@ -16,7 +16,7 @@ public final class Island {
 
 	public static void render(GuiGraphics g) {
 		long age = System.currentTimeMillis() - start;
-		if (age >= DURATION) return;
+		if (age >= DURATION || !Feature.NOTIFICATIONS.on) return;
 		float open = Math.min(1, Math.min(age, DURATION - age) / 250f);
 		open = 1 - (1 - open) * (1 - open);
 		Minecraft mc = Minecraft.getInstance();

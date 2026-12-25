@@ -31,7 +31,9 @@ public class MincedClient implements ClientModInitializer {
 
 		HudElementRegistry.addLast(id("hud"), Hud::render);
 		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Sky::render);
+		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Mirror::render);
 		WorldRenderEvents.BEFORE_TRANSLUCENT.register(Effects::render);
+		Feature.load();
 		Effects.init();
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -45,9 +47,9 @@ public class MincedClient implements ClientModInitializer {
 			}
 			Effects.tick(client);
 			HandFire.tick(client);
-			if (effects) Comet.tick(client);
+			if (Feature.COMET.active()) Comet.tick(client);
+			Mirror.tick(client);
 			while (catlean.consumeClick()) CatLean.toggle();
-			CatLean.tick(client);
 		});
 	}
 

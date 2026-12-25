@@ -1,131 +1,138 @@
 package net.minced.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.level.Level;
-import org.joml.Matrix4f;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Random;
 
-/** Небо рисуется кодом: большой купол вокруг камеры, цвет считается в каждой вершине. */
+/** Небо рисуется кодом: купол вокруг камеры, цвет считается в каждой вершине. */
 public final class Sky {
 	private static final int SEGMENTS = 128;
 	private static final int RINGS = 56;
-	// для каждой темы: горизонт, небо, свечение (RGB)
-	private static final int[][] THEMES = {
-			{0x2450B0, 0x041060, 0x5AB4FF}, // синяя туманность
-			{0x55208C, 0x22063C, 0xD070FF}, // фиолетовая плазма
-			{0x087868, 0x00B8B0, 0xC0FFF4}, // бирюзовая вода
-			{0x5A5A64, 0x101018, 0x9098A8}, // ночь CatLean
-	};
-	/** 0..2 — темы, 3 — обычное небо. */
-	private static int theme = 0;
 
-	private static final float[][] STARS = new float[350][3];
+	/** горизонт, верх, свечение, дымка у горизонта; smoke: облака вместо прожилок. */
+	private record Theme(String name, int horizon, int top, int glow, int mist, boolean smoke, boolean stars) {}
+
+	private static final Theme[] THEMES = {
+			new Theme("аметист", 0x55406E, 0x140E2A, 0xB49BE0, 0xC9BCE0, false, true),
+			new Theme("туманность", 0x2450B0, 0x041060, 0x5AB4FF, 0x6FA8FF, true, true),
+			new Theme("плазма", 0x55208C, 0x22063C, 0xD070FF, 0xA060D0, false, false),
+			new Theme("вода", 0x087868, 0x00B8B0, 0xC0FFF4, 0x70E0D0, false, false),
+			new Theme("закат", 0xE0704A, 0x2A1850, 0xFF9AB0, 0xFFC080, true, false),
+			new Theme("обычное", 0, 0, 0, 0, false, false),
+	};
+	private static final Theme CATLEAN = new Theme("CatLean", 0x5A5A64, 0x101018, 0x9098A8, 0xA0A8B8, true, true);
+	private static int index = 0;
+
+	private static final float[][] STARS = new float[420][3];
 	static {
 		Random r = new Random(7);
 		for (float[] s : STARS) {
 			s[0] = r.nextFloat() * 6.2832f;
 			s[1] = 0.08f + r.nextFloat() * 1.4f;
-			s[2] = 0.0012f + r.nextFloat() * 0.0022f;
+			s[2] = 0.001f + r.nextFloat() * 0.0022f;
+		}
+	}
+
+	public static void next() {
+		index = (index + 1) % THEMES.length;
+		Island.show("Небо: " + themeName());
+		Feature.save();
+	}
+
+	public static void select(String name) {
+		for (int i = 0; i < THEMES.length; i++) {
+			if (THEMES[i].name.equals(name)) index = i;
 		}
 	}
 
 	public static String themeName() {
-		return new String[]{"туманность", "плазма", "вода", "обычное"}[theme];
+		return THEMES[index].name;
 	}
 
 	public static boolean custom() {
-		return theme != 3;
+		return index != THEMES.length - 1;
 	}
 
-	public static void next() {
-		theme = (theme + 1) % 4;
-		Island.show("Небо: " + new String[]{"туманность", "плазма", "вода", "обычное"}[theme]);
+	private static Theme current() {
+		return CatLean.on ? CATLEAN : THEMES[index];
 	}
 
 	public static int accent() {
-		return 0xFF000000 | (CatLean.on ? CatLean.COLOR : THEMES[theme % 3][2]);
+		if (CatLean.on) return 0xFF000000 | CatLean.COLOR;
+		return 0xFF000000 | (custom() ? current().glow : THEMES[0].glow);
+	}
+
+	public static float time() {
+		return (System.currentTimeMillis() % 3_600_000L) / 1000f;
 	}
 
 	public static void render(WorldRenderContext context) {
 		Minecraft mc = Minecraft.getInstance();
-		if ((theme == 3 && !CatLean.on) || mc.level == null || mc.level.dimension() != Level.OVERWORLD) return;
+		if ((!custom() && !CatLean.on) || mc.level == null || mc.level.dimension() != Level.OVERWORLD) return;
 
-		float radius = mc.options.getEffectiveRenderDistance() * 16 * 1.6f + 32;
-		float time = (System.currentTimeMillis() % 3_600_000L) / 1000f;
+		double radius = mc.options.getEffectiveRenderDistance() * 16 * 1.6 + 32;
+		float time = time();
 		PoseStack matrices = context.matrices();
 		matrices.pushPose();
-		Matrix4f m = matrices.last().pose();
-		VertexConsumer out = context.consumers().getBuffer(RenderTypes.debugFilledBox());
+		Draw draw = new Draw(context.consumers().getBuffer(RenderTypes.debugFilledBox()), matrices.last().pose());
 
 		int[][] colors = new int[RINGS + 1][SEGMENTS + 1];
-		float[][][] points = new float[RINGS + 1][SEGMENTS + 1][];
+		Vec3[][] points = new Vec3[RINGS + 1][SEGMENTS + 1];
 		for (int i = 0; i <= RINGS; i++) {
-			float pitch = -0.35f + (1.5708f + 0.35f) * i / RINGS;
+			double pitch = -0.35 + (Math.PI / 2 + 0.35) * i / RINGS;
 			for (int j = 0; j <= SEGMENTS; j++) {
-				float yaw = 6.2831853f * j / SEGMENTS;
-				points[i][j] = point(yaw, pitch, radius);
-				colors[i][j] = color(points[i][j], radius, time);
+				Vec3 dir = direction(Math.PI * 2 * j / SEGMENTS, pitch);
+				points[i][j] = dir.scale(radius);
+				colors[i][j] = 0xFF000000 | color(dir, time);
 			}
 		}
 		for (int i = 0; i < RINGS; i++) {
 			for (int j = 0; j < SEGMENTS; j++) {
-				quad(out, m,
-						points[i][j], colors[i][j], points[i][j + 1], colors[i][j + 1],
+				draw.quad(points[i][j], colors[i][j], points[i][j + 1], colors[i][j + 1],
 						points[i + 1][j + 1], colors[i + 1][j + 1], points[i + 1][j], colors[i + 1][j]);
 			}
 		}
 
-		if (theme == 0 || CatLean.on) {
+		if (current().stars) {
+			int n = 0;
 			for (float[] s : STARS) {
-				float r = radius * 0.98f;
-				float d = s[2];
-				float[] a = point(s[0] - d, s[1], r);
-				float[] b = point(s[0], s[1] - d, r);
-				float[] c = point(s[0] + d, s[1], r);
-				float[] e = point(s[0], s[1] + d, r);
-				quad(out, m, a, -1, b, -1, c, -1, e, -1);
+				// звёзды мерцают
+				double d = s[2] * (0.75 + 0.25 * Math.sin(time * 2 + n++));
+				double r = radius * 0.98;
+				draw.quad(direction(s[0] - d, s[1]).scale(r), -1, direction(s[0], s[1] - d).scale(r), -1,
+						direction(s[0] + d, s[1]).scale(r), -1, direction(s[0], s[1] + d).scale(r), -1);
 			}
 		}
 		matrices.popPose();
 	}
 
-	private static float[] point(float yaw, float pitch, float r) {
-		float h = (float) Math.cos(pitch) * r;
-		return new float[]{(float) Math.cos(yaw) * h, (float) Math.sin(pitch) * r, (float) Math.sin(yaw) * h};
+	private static Vec3 direction(double yaw, double pitch) {
+		double h = Math.cos(pitch);
+		return new Vec3(Math.cos(yaw) * h, Math.sin(pitch), Math.sin(yaw) * h);
 	}
 
-	/** Обе стороны полигона, чтобы купол было видно изнутри. */
-	private static void quad(VertexConsumer out, Matrix4f m, float[] a, int ca, float[] b, int cb,
-							 float[] c, int cc, float[] d, int cd) {
-		vertex(out, m, a, ca); vertex(out, m, b, cb); vertex(out, m, c, cc); vertex(out, m, d, cd);
-		vertex(out, m, d, cd); vertex(out, m, c, cc); vertex(out, m, b, cb); vertex(out, m, a, ca);
-	}
-
-	private static void vertex(VertexConsumer out, Matrix4f m, float[] p, int color) {
-		out.addVertex(m, p[0], p[1], p[2]).setColor(color);
-	}
-
-	private static int color(float[] p, float radius, float t) {
-		float x = p[0] / radius, y = p[1] / radius, z = p[2] / radius;
+	/** Цвет неба (RGB) в заданном направлении. Используется и для отражения. */
+	public static int color(Vec3 dir, float t) {
+		Theme theme = current();
+		float x = (float) dir.x, y = (float) dir.y, z = (float) dir.z;
 		// искажаем координаты, чтобы получались «дымные» разводы
 		float wx = x * 3 + noise(x * 2 + t * 0.05f, y * 2, z * 2) * 2;
 		float wy = y * 4 + noise(x * 2, y * 2 + t * 0.04f, z * 2 + 9) * 2;
 		float wz = z * 3 + noise(x * 2 + 5, y * 2, z * 2 - t * 0.05f) * 2;
 		float n = noise(wx, wy, wz) * 0.7f + noise(wx * 2.3f, wy * 2.3f, wz * 2.3f) * 0.3f;
 
-		int current = CatLean.on ? 3 : theme;
-		float glow = current == 0 || current == 3
-				? smooth(clamp((n - 0.45f) * 3f))                         // облака
-				: (float) Math.pow(1 - Math.min(1, Math.abs(n - 0.5f) * 5), 2); // прожилки
-		int[] c = THEMES[current];
-		float height = clamp(y * 2.5f);
-		int base = mix(c[0], c[1], height);
-		return 0xFF000000 | mix(base, c[2], glow * clamp(y * 4));
+		float glow = theme.smoke
+				? smooth(clamp((n - 0.45f) * 3f))
+				: (float) Math.pow(1 - Math.min(1, Math.abs(n - 0.5f) * 5), 2);
+		int base = mix(theme.horizon, theme.top, clamp(y * 2.5f));
+		int color = mix(base, theme.glow, glow * clamp(y * 4));
+		float mist = clamp(1 - Math.abs(y - 0.03f) * 9) * (0.45f + 0.4f * n);
+		return mix(color, theme.mist, mist);
 	}
 
 	private static int mix(int a, int b, float f) {

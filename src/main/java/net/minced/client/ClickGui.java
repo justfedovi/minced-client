@@ -7,78 +7,124 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Arrays;
 import java.util.List;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
-/** Меню с функциями (правый Shift). */
+/** Меню функций (правый Shift): четыре колонки и кнопки внизу. */
 public class ClickGui extends Screen {
-	private record Module(Supplier<String> name, String info, BooleanSupplier enabled, Runnable click) {}
-
-	private static final int WIDTH = 190;
-	private static final int ROW = 30;
+	private static final int COLUMN = 108;
+	private static final int GAP = 6;
+	private static final int ROW = 16;
+	private static final int HEADER = 22;
 
 	private final Screen parent;
-	private final List<Module> modules = List.of(
-			new Module(() -> "CatLean", "все визуалы разом", () -> CatLean.on, CatLean::toggle),
-			new Module(() -> "Эффекты", "круги, шляпа, след, огонь", () -> MincedClient.effects,
-					() -> MincedClient.effects = !MincedClient.effects),
-			new Module(() -> "Небо: " + Sky.themeName(), "нажмите, чтобы сменить", () -> Sky.custom(), Sky::next),
-			new Module(() -> "HUD", "ник, fps и время", () -> Hud.enabled, () -> Hud.enabled = !Hud.enabled));
+	private final long opened = System.currentTimeMillis();
+	private float scale = 1;
 
 	public ClickGui(Screen parent) {
 		super(Component.literal(MincedClient.NAME));
 		this.parent = parent;
 	}
 
+	private static List<Feature> features(Feature.Group group) {
+		return Arrays.stream(Feature.values()).filter(f -> f.group == group).toList();
+	}
+
+	private static int rows() {
+		int max = 0;
+		for (Feature.Group group : Feature.Group.values()) max = Math.max(max, features(group).size());
+		return max;
+	}
+
+	private int menuWidth() {
+		return Feature.Group.values().length * (COLUMN + GAP) - GAP;
+	}
+
+	private int menuHeight() {
+		return HEADER + rows() * ROW + 6 + 26;
+	}
+
 	private int left() {
-		return (width - WIDTH) / 2;
+		return (int) ((width / scale - menuWidth()) / 2);
 	}
 
 	private int top() {
-		return (height - 30 - modules.size() * ROW) / 2;
+		return (int) ((height / scale - menuHeight()) / 2);
 	}
 
-	private int row(double mx, double my) {
-		for (int i = 0; i < modules.size(); i++) {
-			int y = top() + 28 + i * ROW;
-			if (mx >= left() + 6 && mx < left() + WIDTH - 6 && my >= y && my < y + ROW - 4) return i;
-		}
-		return -1;
+	@Override
+	protected void init() {
+		// на маленьком окне меню уменьшается, чтобы влезть целиком
+		scale = Math.min(1, Math.min((width - 8f) / menuWidth(), (height - 8f) / menuHeight()));
 	}
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, width, height, 0x80000000);
+		g.fill(0, 0, width, height, 0x90050309);
 	}
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		super.render(g, mouseX, mouseY, delta);
-		int x = left(), y = top();
-		Ui.rounded(g, x, y, WIDTH, 32 + modules.size() * ROW, 10, 0xF0121218);
-		Hud.star(g, x + 10, y + 8, 14, Sky.accent());
-		g.drawString(font, "Visuals", x + 30, y + 11, -1, false);
-		for (int i = 0; i < modules.size(); i++) {
-			Module module = modules.get(i);
-			boolean on = module.enabled.getAsBoolean();
-			int ry = y + 28 + i * ROW;
-			Ui.rounded(g, x + 6, ry, WIDTH - 12, ROW - 4, 6, row(mouseX, mouseY) == i ? 0xFF2A2A36 : 0xFF1C1C26);
-			g.drawString(font, module.name.get(), x + 14, ry + 4, on ? Sky.accent() : 0xFFD0D0D8, false);
-			g.drawString(font, module.info, x + 14, ry + 15, 0xFF808090, false);
-			// переключатель
-			int sx = x + WIDTH - 40;
-			Ui.rounded(g, sx, ry + 7, 24, 12, 6, on ? Sky.accent() : 0xFF404050);
-			Ui.rounded(g, on ? sx + 14 : sx + 2, ry + 9, 8, 8, 4, 0xFFFFFFFF);
+		double mx = mouseX / scale, my = mouseY / scale;
+		float open = Math.min(1, (System.currentTimeMillis() - opened) / 220f);
+		int slide = (int) ((1 - open) * (1 - open) * 24);
+
+		g.pose().pushMatrix();
+		g.pose().scale(scale, scale);
+		int x = left(), y = top() + slide;
+		for (Feature.Group group : Feature.Group.values()) {
+			int cx = x + group.ordinal() * (COLUMN + GAP);
+			Ui.rounded(g, cx, y, COLUMN, HEADER + rows() * ROW + 6, 9, 0xE816121F);
+			g.drawString(font, group.title, cx + 9, y + 7, -1, false);
+			g.fill(cx + 9, y + 18, cx + COLUMN - 9, y + 19, Sky.accent());
+			List<Feature> list = features(group);
+			for (int i = 0; i < list.size(); i++) {
+				Feature f = list.get(i);
+				int ry = y + HEADER + i * ROW;
+				if (mx >= cx && mx < cx + COLUMN && my >= ry && my < ry + ROW) {
+					Ui.rounded(g, cx + 3, ry + 1, COLUMN - 6, ROW - 1, 5, 0x40FFFFFF);
+				}
+				g.drawString(font, f.title, cx + 9, ry + 4, f.on ? -1 : 0xFF6E6A7C, false);
+				if (f.on) Ui.rounded(g, cx + COLUMN - 12, ry + 6, 5, 5, 2, Sky.accent());
+			}
 		}
+		int by = y + HEADER + rows() * ROW + 12;
+		button(g, x, by, "CatLean: " + (CatLean.on ? "вкл" : "выкл"), mx, my);
+		button(g, x + menuWidth() / 2 + 3, by, "Небо: " + Sky.themeName(), mx, my);
+		g.pose().popMatrix();
 		Island.render(g);
+	}
+
+	private void button(GuiGraphics g, int x, int y, String text, double mx, double my) {
+		int w = menuWidth() / 2 - 3;
+		boolean over = mx >= x && mx < x + w && my >= y && my < y + 20;
+		Ui.rounded(g, x, y, w, 20, 8, over ? 0xF0332A48 : 0xE816121F);
+		g.drawCenteredString(font, text, x + w / 2, y + 6, Sky.accent());
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		int i = row(event.x(), event.y());
-		if (event.button() == 0 && i >= 0) {
-			modules.get(i).click.run();
+		if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+		double mx = event.x() / scale, my = event.y() / scale;
+		int x = left(), y = top();
+		for (Feature.Group group : Feature.Group.values()) {
+			int cx = x + group.ordinal() * (COLUMN + GAP);
+			List<Feature> list = features(group);
+			for (int i = 0; i < list.size(); i++) {
+				int ry = y + HEADER + i * ROW;
+				if (mx >= cx && mx < cx + COLUMN && my >= ry && my < ry + ROW) {
+					list.get(i).on = !list.get(i).on;
+					// пока включён CatLean, не перезаписываем сохранённые настройки
+					if (!CatLean.on) Feature.save();
+					return true;
+				}
+			}
+		}
+		int by = y + HEADER + rows() * ROW + 12;
+		if (my >= by && my < by + 20) {
+			if (mx >= x && mx < x + menuWidth() / 2.0 - 3) CatLean.toggle();
+			else if (mx >= x + menuWidth() / 2.0 + 3 && mx < x + menuWidth()) Sky.next();
 			return true;
 		}
 		return super.mouseClicked(event, doubleClick);

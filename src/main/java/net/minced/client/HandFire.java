@@ -13,7 +13,7 @@ public final class HandFire {
 	public static void render(GuiGraphics g) {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
-		if (!MincedClient.effects || player == null || player.isInvisible()
+		if (!Feature.HAND_FIRE.active() || player == null || player.isInvisible()
 				|| !mc.options.getCameraType().isFirstPerson()) return;
 
 		boolean rightMain = player.getMainArm() == HumanoidArm.RIGHT;
@@ -46,7 +46,7 @@ public final class HandFire {
 	/** Искры у рук, когда камера от третьего лица. */
 	public static void tick(Minecraft mc) {
 		LocalPlayer player = mc.player;
-		if (!MincedClient.effects || player == null || mc.level == null || mc.isPaused()
+		if (!Feature.HAND_FIRE.active() || player == null || mc.level == null || mc.isPaused()
 				|| player.isInvisible() || mc.options.getCameraType().isFirstPerson()) return;
 
 		double yaw = Math.toRadians(player.yBodyRot);
