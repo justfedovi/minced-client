@@ -54,7 +54,6 @@ public final class Effects {
 		}
 		wasOnGround = player.onGround();
 
-		// после телепорта не тянем след через весь мир
 		if (!TRAIL.isEmpty() && TRAIL.peekLast().distanceTo(player.position()) > 8) TRAIL.clear();
 		TRAIL.addLast(player.position());
 		while (TRAIL.size() > 22) TRAIL.removeFirst();
@@ -85,7 +84,6 @@ public final class Effects {
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Draw draw = new Draw(context.consumers().getBuffer(RenderTypes.debugFilledBox()), matrices.last().pose());
 
-		// 1. Jump Circles (многослойные неоновые круги при прыжке в стиле Expensive)
 		CIRCLES.removeIf(c -> now - c.start >= CIRCLE_MS);
 		if (Feature.JUMP_CIRCLE.on) {
 			for (Timed c : CIRCLES) {
@@ -96,19 +94,16 @@ public final class Effects {
 				double radius = 0.25 + 1.45 * ease;
 				Vec3 pos = c.pos.add(0, ease * 0.08, 0);
 
-				// Внутренний мягкий градиентный шлейф
 				draw.ring(pos, radius * 0.45, radius, SIDES,
 						Draw.argb(0, rgb),
 						Draw.argb(175 * fade, rgb),
 						time * 3.0);
 
-				// Внешнее мягкое рассеивание
 				draw.ring(pos, radius, radius + 0.14 * (1.0 - age * 0.4), SIDES,
 						Draw.argb(140 * fade, secondRgb),
 						Draw.argb(0, rgb),
 						time * 3.0);
 
-				// Тонкий яркий неоновый обод по контуру кольца
 				double step = (Math.PI * 2.0) / SIDES;
 				for (int i = 0; i < SIDES; i++) {
 					Vec3 p1 = around(pos, radius, i * step);
@@ -120,7 +115,6 @@ public final class Effects {
 			}
 		}
 
-		// 2. Kill Beam (луч при убийстве)
 		BEAMS.removeIf(b -> now - b.start >= BEAM_MS);
 		for (Timed b : BEAMS) {
 			double age = (now - b.start) / (double) BEAM_MS;
@@ -138,13 +132,11 @@ public final class Effects {
 					Draw.argb(0, rgb), Draw.argb(210 * fade, rgb), time * 4.0);
 		}
 
-		// 3. Неоновая обводка блока под прицелом
 		if (Feature.BLOCK_OUTLINE.on && mc.hitResult instanceof BlockHitResult hit
 				&& hit.getType() == HitResult.Type.BLOCK) {
 			outline(draw, mc, hit.getBlockPos(), Draw.argb(185 + 65 * Math.sin(time * 4.5), rgb));
 		}
 
-		// 4. Визуалы на игроке от третьего лица (F5)
 		if (!mc.options.getCameraType().isFirstPerson() && !player.isInvisible()) {
 			Vec3 pos = player.getPosition(partial);
 			if (Feature.HAT.on) hat(draw, pos, player.getBbHeight(), time, rgb);
@@ -152,7 +144,6 @@ public final class Effects {
 			if (Feature.TRAIL.on) trail(draw, pos, time, rgb);
 		}
 
-		// 5. Target ESP вокруг выбранной цели
 		if (target != null) {
 			Vec3 base = target.getPosition(partial);
 			double fade = Mth.clamp((TARGET_MS - (now - targetSince)) / 500.0, 0.0, 1.0);
@@ -170,7 +161,6 @@ public final class Effects {
 		return center.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
 	}
 
-	/** Китайская шляпа (China Hat) с градиентом и светящимся ободом в стиле Expensive. */
 	private static void hat(Draw draw, Vec3 pos, float height, double time, int rgb) {
 		double top = pos.y + height;
 		Vec3 rim = new Vec3(pos.x, top - 0.04, pos.z);
@@ -185,7 +175,6 @@ public final class Effects {
 			double a1 = i * step;
 			double a2 = (i + 1) * step;
 
-			// Плавный перелив яркости по окружности шляпы
 			float wave1 = (float) (0.5 + 0.5 * Math.sin(a1 * 2.0 + time * 2.5));
 			float wave2 = (float) (0.5 + 0.5 * Math.sin(a2 * 2.0 + time * 2.5));
 
@@ -196,15 +185,12 @@ public final class Effects {
 			Vec3 p2 = around(rim, radius, a2);
 
 			draw.quad(p1, c1, p2, c2, apex, apexColor, apex, apexColor);
-			// Неоновый кант по краю шляпы
 			draw.glowLine(p1, p2, 0.007, Draw.argb(240, 0xFFFFFF), c2);
 		}
 
-		// Мягкое внешнее свечение под полями шляпы
 		draw.ring(rim, radius, radius + 0.07, SIDES, Draw.argb(150, rgb), Draw.argb(0, rgb), time * 2.5);
 	}
 
-	/** Крылья из светящихся перьев с двухслойным градиентом. */
 	private static void wings(Draw draw, Vec3 pos, double yaw, double time, int rgb) {
 		Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
@@ -220,3 +206,116 @@ public final class Effects {
 				double length = 0.58 + 0.78 * Math.sin(part * 2.4 + 0.4);
 				double lift = 0.78 - part * 1.48;
 				Vec3 tip = shoulder.add(out.scale(length)).add(0, lift, 0);
+				Vec3 mid = shoulder.add(out.scale(length * 0.55)).add(0, lift * 0.55 - 0.09, 0);
+				Vec3 mid2 = shoulder.add(out.scale(length * 0.55)).add(0, lift * 0.55 + 0.09, 0);
+
+				draw.quad(shoulder, Draw.argb(230, 0xFFFFFF), mid, Draw.argb(165, rgb),
+						tip, Draw.argb(15, rgb), mid2, Draw.argb(165, rgb));
+				draw.glowLine(shoulder, tip, 0.006, Draw.argb(210, 0xFFFFFF), Draw.argb(40, rgb));
+			}
+		}
+	}
+
+	private static void trail(Draw draw, Vec3 pos, double time, int rgb) {
+		List<Vec3> points = new ArrayList<>(TRAIL);
+		if (points.size() < 2) return;
+		points.set(points.size() - 1, pos);
+
+		int brightRgb = Draw.brighten(0xFF000000 | rgb, 0.4f) & 0xFFFFFF;
+
+		for (int i = 0; i + 1 < points.size(); i++) {
+			Vec3 a = points.get(i);
+Vec3 b = points.get(i + 1);
+if (a.distanceToSqr(b) < 0.0002) continue;
+double f1 = (double) i / (points.size() - 1);
+double f2 = (double) (i + 1) / (points.size() - 1);
+int midA = Draw.argb(165 * f1, rgb);
+int midB = Draw.argb(165 * f2, rgb);
+int edgeA = Draw.argb(0, rgb);
+int edgeB = Draw.argb(0, rgb);
+draw.quad(a.add(0, 0.12, 0), edgeA, b.add(0, 0.12, 0), edgeB,
+b.add(0, 0.52, 0), midB, a.add(0, 0.52, 0), midA);
+draw.quad(a.add(0, 0.52, 0), midA, b.add(0, 0.52, 0), midB,
+b.add(0, 0.95, 0), edgeB, a.add(0, 0.95, 0), edgeA);
+draw.glowLine(a.add(0, 0.52, 0), b.add(0, 0.52, 0), 0.009,
+Draw.argb(230 * f1, brightRgb), Draw.argb(230 * f2, brightRgb));
+}
+}
+private static void crystals(Draw draw, Vec3 base, double orbit, double height, double time, double fade, int rgb) {
+for (int i = 0; i < 8; i++) {
+double angle = time * 1.5 + i * Math.PI * 2 / 8;
+double y = height * (0.18 + 0.72 * ((i * 3) % 8) / 7.0) + Math.sin(time * 3.2 + i) * 0.09;
+Vec3 c = around(base, orbit, angle).add(0, y, 0);
+Vec3 top = c.add(0, 0.21, 0);
+Vec3 bottom = c.add(0, -0.21, 0);
+for (int k = 0; k < 4; k++) {
+double a = time * 2.2 + i + k * Math.PI / 2;
+Vec3 p = around(c, 0.075, a);
+Vec3 q = around(c, 0.075, a + Math.PI / 2);
+int light = Draw.argb((125 + k * 25) * fade, rgb);
+int tip = Draw.argb(235 * fade, 0xFFFFFF);
+int dark = Draw.argb((75 + k * 20) * fade, rgb);
+draw.quad(p, light, q, light, top, tip, top, tip);
+draw.quad(q, dark, p, dark, bottom, light, bottom, light);
+int edgeCol = Draw.argb(200 * fade, 0xFFFFFF);
+draw.glowLine(p, top, 0.004, light, edgeCol);
+draw.glowLine(p, bottom, 0.004, light, edgeCol);
+draw.glowLine(p, q, 0.004, light, light);
+}
+}
+}
+private static void squares(Draw draw, Vec3 base, double orbit, double height, double time, double fade, int rgb) {
+for (int i = 0; i < 12; i++) {
+double angle = -time * 1.4 + i * Math.PI / 6;
+Vec3 c = around(base, orbit, angle).add(0, height * (0.2 + 0.7 * (i % 3) / 2.0), 0);
+Vec3 tangent = new Vec3(-Math.sin(angle), 0, Math.cos(angle));
+double spin = time * 2.2 + i;
+square(draw, c, tangent, 0.18, spin, Draw.argb(55 * fade, rgb));
+square(draw, c, tangent, 0.11, spin, Draw.argb(140 * fade, rgb));
+square(draw, c, tangent, 0.055, spin, Draw.argb(245 * fade, 0xFFFFFF));
+}
+}
+private static void square(Draw draw, Vec3 c, Vec3 tangent, double size, double spin, int color) {
+Vec3 a = tangent.scale(Math.cos(spin) * size).add(0, Math.sin(spin) * size, 0);
+Vec3 b = tangent.scale(-Math.sin(spin) * size).add(0, Math.cos(spin) * size, 0);
+draw.quad(c.add(a), color, c.add(b), color, c.subtract(a), color, c.subtract(b), color);
+}
+private static void scanRing(Draw draw, Vec3 base, double orbit, double height, double time, double fade, int rgb) {
+double y = height * (0.5 + 0.48 * Math.sin(time * 2.8));
+double tail = -Math.cos(time * 2.8) * 0.48;
+double step = (Math.PI * 2.0) / SIDES;
+for (int i = 0; i < SIDES; i++) {
+double a = i * step;
+double b = (i + 1) * step;
+Vec3 p = around(base, orbit, a).add(0, y, 0);
+Vec3 q = around(base, orbit, b).add(0, y, 0);
+int bright = Draw.argb(215 * fade, rgb);
+int clear = Draw.argb(0, rgb);
+draw.quad(p, bright, q, bright, q.add(0, tail, 0), clear, p.add(0, tail, 0), clear);
+draw.glowLine(p, q, 0.011, Draw.argb(250 * fade, 0xFFFFFF), Draw.argb(250 * fade, rgb));
+}
+}
+private static void stars(Draw draw, Vec3 base, double orbit, double height, double time, double fade, int rgb) {
+for (int i = 0; i < 16; i++) {
+double angle = time * 1.15 + i * 2.4;
+Vec3 c = around(base, orbit * (0.82 + 0.25 * Math.sin(time * 1.5 + i)), angle)
+.add(0, height * ((i * 0.137 + time * 0.22) % 1.0), 0);
+double s = 0.045 + 0.025 * Math.sin(time * 6 + i);
+int col = Draw.argb(235 * fade, i % 3 == 0 ? 0xFFFFFF : rgb);
+draw.glowPoint(c, s, col);
+}
+}
+private static void outline(Draw draw, Minecraft mc, BlockPos pos, int color) {
+VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+if (shape.isEmpty()) return;
+AABB box = shape.bounds().move(pos.getX(), pos.getY(), pos.getZ()).inflate(0.004);
+double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
+for (int i = 0; i < 2; i++) {
+for (int j = 0; j < 2; j++) {
+draw.glowLine(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), 0.006, color, color);
+draw.glowLine(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), 0.006, color, color);
+draw.glowLine(new Vec3(xs[i], ys[j], zs[0]), new Vec3(xs[i], ys[j], zs[1]), 0.006, color, color);
+}
+}
+}
+}
